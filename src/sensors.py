@@ -1,13 +1,11 @@
 import numpy as np
 
 from vehicle.ego_context import EgoContext
-from vehicle.vehicle_reward import VehicleReward
 from vehicle.vehicle_sensors import VehicleSensors
 from vehicle.vehicle_telemetry import VehicleTelemetry
-from vehicle.vehicle_waypoints import Waypoints
 
 
-class DrivingInputContainer(EgoContext, VehicleSensors, VehicleTelemetry, Waypoints, VehicleReward):
+class DrivingInputContainer(EgoContext, VehicleSensors, VehicleTelemetry):
     def __init__(self, world, vehicle, control_smoothing=None):
         super().__init__(
             world=world,
@@ -31,27 +29,6 @@ class DrivingInputContainer(EgoContext, VehicleSensors, VehicleTelemetry, Waypoi
             "v_forward",
             "v_lateral",
         ]
-        self._reward_telemetry_spec = {
-            "speed_mps": True,
-            "speed_kph": True,
-            "accel_mps2": True,
-            "v_forward": True,
-            "v_lateral": True,
-            "steering_angle": True,
-            "throttle_input": True,
-            "brake_input": True,
-        }
-        self._reward_telemetry_layout = [
-            "speed_mps",
-            "speed_kph",
-            "accel_mps2",
-            "v_forward",
-            "v_lateral",
-            "steering_angle",
-            "throttle_input",
-            "brake_input",
-        ]
-        self._brake_index = None
 
         self._control_smoothing = {
             "enabled": True,
@@ -153,30 +130,16 @@ class DrivingInputContainer(EgoContext, VehicleSensors, VehicleTelemetry, Waypoi
         self._steer_prev = smoothed
         return smoothed
 
-    def collect_step(self, include_reward=False):
+    def collect_step(self):
         snap = self.snapshot()
         if snap is None:
             return None
-        rgb_u8, _, lidar_f32, collision, _, _ = snap
+        rgb_u8, _, lidar_f32, _, _, _ = snap
         telem_vec = self._compute_telemetry(self._telemetry_spec, self._telemetry_layout)
-        wp_norm, wp_raw = self._future_waypoint_path()
         ctrl = self.vehicle.get_control()
         dt = self._resolve_dt(snap)
         throttle = float(self._smooth_throttle(float(ctrl.throttle), dt))
         steer = float(self._smooth_steer(float(ctrl.steer), dt))
         brake = float(ctrl.brake)
         controls = np.array([throttle, brake, steer], dtype=np.float32)
-        if not include_reward:
-            return rgb_u8, lidar_f32[..., None], telem_vec, wp_norm, controls
-
-        reward_telem = self._compute_telemetry(
-            self._reward_telemetry_spec, self._reward_telemetry_layout
-        )
-        reward = float(self.compute_reward(float(collision), reward_telem, wp_raw))
-        return rgb_u8, lidar_f32[..., None], telem_vec, wp_norm, controls, reward, float(collision)
-
-    def pop_collision(self):
-        collision = float(self.get_collision())
-        if collision > 0.0:
-            self.clear_collision()
-        return collision
+        return rgb_u8, lidar_f32[..., None], telem_vec, controls
