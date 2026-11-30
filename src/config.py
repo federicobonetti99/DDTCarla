@@ -2,9 +2,11 @@ CONFIG = {
     "host": "localhost",
     "port": 2000,
     "map": "Town01",
-    "fixed_delta_seconds": 0.05,
+    "width": 800,
+    "height": 600,
+    "fixed_delta_seconds": 0.05,  # 20 FPS
     "vehicle_filter": "vehicle.tesla.model3",
-    "num_steps": 200,
+    "wheel_config_file": "wheel_config.ini",
     "output_file": "extracted_features.npz",
     "control_smoothing": {
         "enabled": True,
